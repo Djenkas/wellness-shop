@@ -69,6 +69,6 @@ export const seedProducts = [
     "longDescription": "Alaskan Omega 3 Fish Oil is a high-quality supplement that supports heart and immune health. It is packed with essential Omega 3 fatty acids, including EPA and DHA, which are known for their cardiovascular and cognitive benefits.",
     "affiliateLink": "https://www.iherb.com",
     "images": [],
-    "status": "active"
+    "status": "inactive"
   }
 ];
