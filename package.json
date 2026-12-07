@@ -1,0 +1,20 @@
+{
+  "name": "wellness-shop",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace client && concurrently -k \"npm run dev --workspace client\" \"wrangler pages dev ./client/dist --local --port 8788\"",
+    "build": "npm run build --workspace client",
+    "deploy": "npm run build && wrangler pages deploy ./client/dist"
+  },
+  "dependencies": {
+    "hono": "^4.8.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "wrangler": "^4.22.0"
+  }
+}

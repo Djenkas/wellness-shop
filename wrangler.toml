@@ -1,0 +1,7 @@
+name = "wellness-shop"
+compatibility_date = "2026-12-06"
+pages_build_output_dir = "./client/dist"
+
+[[kv_namespaces]]
+binding = "PRODUCTS"
+id = "1a3e0cf4c7604c65b180cc53576fa68a"

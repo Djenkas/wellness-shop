@@ -1,0 +1,4 @@
+ADMIN_PASSWORD=choose-a-long-local-password
+CLOUDINARY_CLOUD_NAME=your-cloud-name
+CLOUDINARY_API_KEY=your-cloudinary-api-key
+CLOUDINARY_API_SECRET=your-cloudinary-api-secret
