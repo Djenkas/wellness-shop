@@ -206,6 +206,11 @@ app.post("/products", async (c) => {
     quantity = "",
     description,
     longDescription = "",
+    highlights = [],
+    rating = null,
+    reviewCount = null,
+    trustNote = "",
+    promoCode = "",
     affiliateLink,
     images,
     tag = "",
@@ -222,6 +227,12 @@ app.post("/products", async (c) => {
     || typeof tag !== "string" || tag.trim().length > 120
     || typeof description !== "string" || !description.trim() || description.trim().length > 2000
     || typeof longDescription !== "string" || longDescription.trim().length > 5000
+    || !Array.isArray(highlights) || highlights.length > 3
+    || highlights.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 200)
+    || (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5))
+    || (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0))
+    || typeof trustNote !== "string" || trustNote.trim().length > 180
+    || typeof promoCode !== "string" || promoCode.trim().length > 60
     || typeof affiliateLink !== "string" || !isHttpUrl(affiliateLink.trim())
     || !["active", "inactive"].includes(status)
     || !validImages
@@ -241,6 +252,11 @@ app.post("/products", async (c) => {
     quantity: quantity.trim(),
     description: description.trim(),
     longDescription: longDescription.trim(),
+    highlights: highlights.map((item) => item.trim()),
+    rating,
+    reviewCount,
+    trustNote: trustNote.trim(),
+    promoCode: promoCode.trim(),
     affiliateLink: affiliateLink.trim(),
     images,
     status,
@@ -298,6 +314,11 @@ app.post("/products/import", async (c) => {
       quantity = "",
       description,
       longDescription = "",
+      highlights = [],
+      rating = null,
+      reviewCount = null,
+      trustNote = "",
+      promoCode = "",
       affiliateLink,
       images = [],
       status = "active"
@@ -313,6 +334,13 @@ app.post("/products/import", async (c) => {
     if (typeof quantity !== "string" || quantity.trim().length > 120) invalidFields.push("quantity");
     if (typeof description !== "string" || !description.trim() || description.trim().length > 2000) invalidFields.push("description");
     if (typeof longDescription !== "string" || longDescription.trim().length > 5000) invalidFields.push("longDescription");
+    if (!Array.isArray(highlights) || highlights.length > 3 || highlights.some(
+      (highlight) => typeof highlight !== "string" || !highlight.trim() || highlight.trim().length > 200
+    )) invalidFields.push("highlights");
+    if (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5)) invalidFields.push("rating");
+    if (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0)) invalidFields.push("reviewCount");
+    if (typeof trustNote !== "string" || trustNote.trim().length > 180) invalidFields.push("trustNote");
+    if (typeof promoCode !== "string" || promoCode.trim().length > 60) invalidFields.push("promoCode");
     if (typeof affiliateLink !== "string" || !isHttpUrl(affiliateLink.trim())) invalidFields.push("affiliateLink");
     if (!["active", "inactive"].includes(status)) invalidFields.push("status");
     if (!validImages) invalidFields.push("images");
@@ -329,6 +357,11 @@ app.post("/products/import", async (c) => {
       quantity: quantity.trim(),
       description: description.trim(),
       longDescription: longDescription.trim(),
+      highlights: highlights.map((highlight) => highlight.trim()),
+      rating,
+      reviewCount,
+      trustNote: trustNote.trim(),
+      promoCode: promoCode.trim(),
       affiliateLink: affiliateLink.trim(),
       images,
       status,
@@ -399,6 +432,11 @@ app.put("/products/:id", async (c) => {
     quantity = "",
     description,
     longDescription = "",
+    highlights = [],
+    rating = null,
+    reviewCount = null,
+    trustNote = "",
+    promoCode = "",
     affiliateLink,
     images,
     tag = "",
@@ -415,6 +453,12 @@ app.put("/products/:id", async (c) => {
     || typeof tag !== "string" || tag.trim().length > 120
     || typeof description !== "string" || !description.trim() || description.trim().length > 2000
     || typeof longDescription !== "string" || longDescription.trim().length > 5000
+    || !Array.isArray(highlights) || highlights.length > 3
+    || highlights.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 200)
+    || (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5))
+    || (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0))
+    || typeof trustNote !== "string" || trustNote.trim().length > 180
+    || typeof promoCode !== "string" || promoCode.trim().length > 60
     || typeof affiliateLink !== "string" || !isHttpUrl(affiliateLink.trim())
     || !["active", "inactive"].includes(status)
     || !validImages
@@ -432,6 +476,11 @@ app.put("/products/:id", async (c) => {
     quantity: quantity.trim(),
     description: description.trim(),
     longDescription: longDescription.trim(),
+    highlights: highlights.map((item) => item.trim()),
+    rating,
+    reviewCount,
+    trustNote: trustNote.trim(),
+    promoCode: promoCode.trim(),
     affiliateLink: affiliateLink.trim(),
     images,
     status

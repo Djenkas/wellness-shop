@@ -37,6 +37,13 @@ async function getAdminProducts(password) {
   return response.json();
 }
 
+function getProductHighlights(product) {
+  if (Array.isArray(product.highlights) && product.highlights.length > 0) {
+    return product.highlights;
+  }
+  return product.description?.trim() ? [product.description.trim()] : [];
+}
+
 async function uploadProductImages(files, password, onAuthExpired) {
   if (!files.length) return [];
   const signatureResponse = await fetch("/api/admin/cloudinary-signature", {
@@ -74,7 +81,6 @@ function Header() {
       <Link className="brand" to="/">well<span>ness</span></Link>
       <nav aria-label="Main navigation">
         <Link to="/">Catalog</Link>
-        <Link className="admin-link" to="/admin">Admin</Link>
       </nav>
     </header>
   );
@@ -179,9 +185,12 @@ function ShopPage() {
 function ProductPage() {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [relatedError, setRelatedError] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     fetch(`/api/products/${encodeURIComponent(id)}`)
       .then(async (response) => {
         if (!response.ok) {
@@ -189,45 +198,206 @@ function ProductPage() {
         }
         return response.json();
       })
-      .then(setProduct)
-      .catch((loadError) => setError(loadError.message));
+      .then((loadedProduct) => {
+        if (!active) return;
+        setProduct(loadedProduct);
+        getProducts()
+          .then((items) => {
+            if (!active) return;
+            const candidates = items.filter((item) => item.id !== loadedProduct.id);
+            const sameCategory = candidates.filter((item) => item.category === loadedProduct.category);
+            const otherProducts = candidates.filter((item) => item.category !== loadedProduct.category);
+            setRelatedProducts([...sameCategory, ...otherProducts].slice(0, 2));
+          })
+          .catch(() => {
+            if (active) setRelatedError("More products could not be loaded.");
+          });
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   if (error) {
-    return <p className="page-message" role="alert">{error} <Link to="/">Back to shop</Link></p>;
+    return <p className="page-message" role="alert">{error} <Link to="/">Back to main</Link></p>;
   }
   if (!product) {
     return <p className="page-message">Loading product…</p>;
   }
 
+  const retailerName = product.affiliateLink?.toLowerCase().includes("iherb.com") ? "iHerb" : "retailer";
+  const highlights = getProductHighlights(product);
   return (
-    <section className="detail-layout">
-      <div className="detail-gallery">
-        {product.images?.length ? (
-          product.images.map((image, index) => (
-            <img key={`${image}-${index}`} src={image} alt={`${product.name} ${index + 1}`} />
-          ))
-        ) : (
-          <div className="detail-art" aria-hidden="true">
-            <span className="detail-cube" />
+    <>
+      <section className="detail-layout">
+        <div className="detail-gallery">
+          {product.images?.length ? (
+            product.images.map((image, index) => (
+              <a
+                className="detail-image-link"
+                href={product.affiliateLink}
+                key={`${image}-${index}`}
+                rel="sponsored noreferrer"
+                target="_blank"
+                aria-label={`View ${product.name} at ${retailerName}`}
+              >
+                <img src={image} alt={`${product.name} ${index + 1}`} />
+              </a>
+            ))
+          ) : (
+            <div className="detail-art" aria-hidden="true">
+              <span className="detail-cube" />
+            </div>
+          )}
+        </div>
+        <div className="detail-copy">
+          <p className="eyebrow">{product.category}</p>
+          <h1>
+            {product.affiliateLink ? (
+              <a className="product-title-link" href={product.affiliateLink} rel="sponsored noreferrer" target="_blank">
+                {product.name}
+              </a>
+            ) : product.name}
+          </h1>
+          {product.quantity && <p className="detail-quantity">{product.quantity}</p>}
+          {(product.rating != null || product.reviewCount > 0 || product.trustNote) && (
+            <div className="product-trust">
+              {product.rating != null && (
+                <span className="product-rating">
+                  <span aria-label={`${product.rating} out of 5 stars`}>{"★".repeat(Math.round(product.rating))}</span>
+                  {product.rating.toFixed(1)}
+                </span>
+              )}
+              {product.reviewCount > 0 && <span>{product.reviewCount.toLocaleString()} {retailerName} reviews</span>}
+              {product.trustNote && <span>{product.trustNote}</span>}
+            </div>
+          )}
+          {highlights.length > 0 && (
+            <ul className="product-highlights">
+              {highlights.map((highlight, index) => <li key={`${index}-${highlight}`}>{highlight}</li>)}
+            </ul>
+          )}
+          {product.promoCode && (
+            <div className="promo-code-box">
+              <strong>New or returning {retailerName} shopper?</strong>
+              <span>Use code <code>{product.promoCode}</code> at checkout for extra savings.</span>
+            </div>
+          )}
+          {product.affiliateLink && (
+            <a className="affiliate-link" href={product.affiliateLink} target="_blank" rel="sponsored noreferrer">
+              Check today&apos;s deal at {retailerName} <span aria-hidden="true">→</span>
+            </a>
+          )}
+          <Link className="browse-all-link" to="/">← Browse All Daily Supplements</Link>
+        </div>
+      </section>
+      <section className="related-products" aria-labelledby="related-products-heading">
+        <div className="related-products-heading">
+          <p className="eyebrow">Keep exploring</p>
+          <h2 id="related-products-heading">Browse our products</h2>
+        </div>
+        {relatedError ? (
+          <p className="message" role="status">{relatedError}</p>
+        ) : relatedProducts.length > 0 ? (
+          <div className="product-grid">
+            {relatedProducts.map((item) => <ProductTile key={item.id} product={item} />)}
           </div>
-        )}
-      </div>
-      <div className="detail-copy">
-        <Link className="back-link" to="/">← Back to shop</Link>
-        <p className="eyebrow">{product.category}</p>
-        <h1>{product.name}</h1>
-        {product.quantity && <p className="detail-quantity">{product.quantity}</p>}
-        <p className="detail-description">{product.description}</p>
-        {product.longDescription && <p className="detail-long-description">{product.longDescription}</p>}
-        {product.affiliateLink && (
-          <a className="affiliate-link" href={product.affiliateLink} target="_blank" rel="noreferrer">
-            View product at retailer <span aria-hidden="true">↗</span>
-          </a>
-        )}
-        <p className="affiliate-note">We may earn a commission if you purchase through this link.</p>
-      </div>
-    </section>
+        ) : null}
+      </section>
+    </>
+  );
+}
+
+function AboutContactPage() {
+  return (
+    <article className="legal-page">
+      <Link className="back-link" to="/">← Back to main</Link>
+      <p className="eyebrow">wellness</p>
+      <h1>About &amp; Contact</h1>
+      <p className="legal-updated">Last updated: December 2026</p>
+
+      <section>
+        <h2>About</h2>
+        <p>
+         We are independent creators of custom web solutions and digital services, and this website is our dedicated wellness curation project. We built this platform to help people choose daily supplements without the guesswork. By reviewing ingredient details, testing information, and real customer feedback, we do the heavy lifting before connecting you directly to third-party retailers for checkout and delivery.
+        </p>
+      </section>
+
+      <section>
+        <h2>Contact</h2>
+        <p>Have a question about a listed product or a general inquiry? Email us:</p>
+        <p><a href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a></p>
+        <p>
+          For order tracking, shipping, payments, or returns, please contact the retailer directly using your
+          order confirmation.
+        </p>
+      </section>
+    </article>
+  );
+}
+
+function PrivacyTermsPage() {
+  return (
+    <article className="legal-page">
+      <Link className="back-link" to="/">← Back to main</Link>
+      <p className="eyebrow">Site information</p>
+      <h1>Privacy, Terms &amp; Disclosure</h1>
+      <p className="legal-updated">Last updated: December 2026</p>
+
+      <section>
+        <h2>Affiliate Disclosure</h2>
+        <p>
+          JenkiLee is operated by an individual affiliate marketer. Some links on this website are affiliate
+          links to third-party retailers. If you click one and make a purchase, we may earn a small commission
+          at no extra cost to you. We aim to feature products we have researched and believe may offer value.
+          Retailer discounts, prices, and availability may change.
+        </p>
+      </section>
+
+      <section>
+        <h2>Terms of Use &amp; Medical Disclaimer</h2>
+        <h3>Not medical advice</h3>
+        <p>
+          Site content, product descriptions, and wellness categories are for general informational and
+          educational purposes only. Nothing on this site is medical advice or a diagnosis or treatment.
+          Consult a qualified healthcare professional before starting a dietary supplement, especially if you
+          are pregnant, nursing, taking medication, or have a medical condition.
+        </p>
+        <h3>Third-party purchases</h3>
+        <p>
+          JenkiLee does not sell, store, or ship products. Transactions, payments, shipping, returns, and
+          customer support are handled by the external retailer. Product prices, promotions, and availability
+          can change on the retailer&apos;s website.
+        </p>
+      </section>
+
+      <section>
+        <h2>Privacy Policy</h2>
+        <p>
+          We do not collect payment details, home addresses, or sensitive personal records through this
+          website. If you email us, we use your email address and message to respond to your inquiry.
+        </p>
+        <h3>Cookies &amp; analytics</h3>
+        <p>
+          If analytics or advertising tools are enabled, they may use cookies or similar technologies to
+          measure site performance and campaigns, including page views and clicks to retailers. These tools
+          may process usage information. You can manage or clear cookies through your browser settings.
+        </p>
+        <h3>Third-party links</h3>
+        <p>
+          Product links take you to external retailers, which have their own privacy policies and terms.
+          Please review those policies before making a purchase.
+        </p>
+        <h3>Your privacy requests</h3>
+        <p>
+          To ask about personal information you have sent us or request its correction or deletion, email
+          <a href="mailto:jenkilee.wellness@gmail.com"> jenkilee.wellness@gmail.com</a>.
+        </p>
+      </section>
+    </article>
   );
 }
 
@@ -380,7 +550,7 @@ function AdminPage() {
 
   return (
     <section className="admin-page">
-      <Link className="back-link" to="/">← Back to shop</Link>
+      <Link className="back-link" to="/">← Back to main</Link>
       <div className="admin-heading">
         <div>
           <p className="eyebrow">Store management</p>
@@ -496,7 +666,11 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
         tag: formData.get("tag"),
         quantity: formData.get("quantity"),
         description: formData.get("description"),
-        longDescription: formData.get("longDescription"),
+        highlights: formData.get("highlights").split("\n").map((item) => item.trim()).filter(Boolean),
+        rating: formData.get("rating") ? Number(formData.get("rating")) : null,
+        reviewCount: formData.get("reviewCount") ? Number(formData.get("reviewCount")) : null,
+        trustNote: formData.get("trustNote"),
+        promoCode: formData.get("promoCode"),
         affiliateLink: formData.get("affiliateLink"),
         status: formData.get("status"),
         images: [...images, ...uploadedImages]
@@ -560,8 +734,31 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
         <textarea defaultValue={product?.description || ""} maxLength="2000" name="description" rows="3" required />
       </label>
       <label>
-        Long description
-        <textarea defaultValue={product?.longDescription || ""} maxLength="5000" name="longDescription" rows="6" />
+        Product highlights (one per line, up to 3)
+        <textarea
+          defaultValue={product ? getProductHighlights(product).join("\n") : ""}
+          maxLength="600"
+          name="highlights"
+          rows="4"
+        />
+      </label>
+      <div className="admin-field-row">
+        <label>
+          Retailer rating (optional)
+          <input defaultValue={product?.rating ?? ""} max="5" min="0" name="rating" placeholder="e.g. 4.8" step="0.1" type="number" />
+        </label>
+        <label>
+          Review count (optional)
+          <input defaultValue={product?.reviewCount ?? ""} min="0" name="reviewCount" placeholder="e.g. 1200" step="1" type="number" />
+        </label>
+      </div>
+      <label>
+        Trust note (optional; use verified information)
+        <input defaultValue={product?.trustNote || ""} maxLength="180" name="trustNote" placeholder="e.g. Ships to your region" />
+      </label>
+      <label>
+        Promo code (optional)
+        <input autoComplete="off" defaultValue={product?.promoCode || ""} maxLength="60" name="promoCode" />
       </label>
       <label>
         Affiliate link
@@ -620,9 +817,18 @@ function ProductImport({ password, onAuthExpired, onImported }) {
     quantity: "464 g",
     description: "Supports skin and joint health.",
     longDescription: "Full product description.",
+    highlights: [
+      "Add a verified product fact.",
+      "Add another product benefit or quality detail.",
+      "Add a serving-size or value detail."
+    ],
     affiliateLink: "https://www.iherb.com",
     images: [],
-    status: "active"
+    status: "active",
+    rating: null,
+    reviewCount: null,
+    trustNote: "",
+    promoCode: ""
   }], null, 2));
 
   async function importFile(event) {
@@ -798,14 +1004,24 @@ function AppRoutes() {
         <Routes>
           <Route path="/" element={<ShopPage />} />
           <Route path="/products/:id" element={<ProductPage />} />
+          <Route path="/about-contact" element={<AboutContactPage />} />
+          <Route path="/privacy-terms-disclosure" element={<PrivacyTermsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/import" element={<AdminPage />} />
           <Route path="/admin/products" element={<AdminPage />} />
           <Route path="/admin/products/:productId/edit" element={<AdminPage />} />
-          <Route path="*" element={<p className="page-message">Page not found. <Link to="/">Back to shop</Link></p>} />
+          <Route path="*" element={<p className="page-message">Page not found. <Link to="/">Back to main</Link></p>} />
         </Routes>
       </main>
-      <footer>Take good care, one day at a time.</footer>
+      <footer>
+        <p>Your well-being is our number one priority. Every day counts.</p>
+        <p>© 2026 JenkiLee. All rights reserved. Disclosure: We may earn a small commission from the retailer if you buy through our links, at no extra cost to you.</p>
+        <p className="footer-legal-links">
+          <Link to="/about-contact">About &amp; Contact</Link>
+          <span aria-hidden="true">•</span>
+          <Link to="/privacy-terms-disclosure">Privacy, Terms &amp; Disclosure</Link>
+        </p>
+      </footer>
     </>
   );
 }
