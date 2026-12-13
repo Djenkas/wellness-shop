@@ -10,6 +10,8 @@ import {
 } from "react-router-dom";
 
 const adminPasswordKey = "wellness-shop-admin-password";
+const siteName = "Wellness Boosted";
+const defaultSiteDescription = "Thoughtful wellness products and practical recommendations to help you boost your well-being.";
 const categoryOrder = [
   "Powdered Meals",
   "Hot Meals",
@@ -42,6 +44,51 @@ function getProductHighlights(product) {
     return product.highlights;
   }
   return product.description?.trim() ? [product.description.trim()] : [];
+}
+
+function PageMetadata({ title, description, structuredData, noIndex = false }) {
+  const schema = structuredData
+    ? JSON.stringify(structuredData).replace(/</g, "\\u003c")
+    : "";
+
+  useEffect(() => {
+    document.title = title;
+
+    let descriptionMeta = document.querySelector('meta[name="description"]');
+    if (!descriptionMeta) {
+      descriptionMeta = document.createElement("meta");
+      descriptionMeta.name = "description";
+      document.head.append(descriptionMeta);
+    }
+    descriptionMeta.content = description;
+
+    const robotsMeta = document.querySelector('meta[name="robots"]');
+    if (noIndex) {
+      const meta = robotsMeta || document.head.appendChild(document.createElement("meta"));
+      meta.name = "robots";
+      meta.content = "noindex, nofollow";
+    } else if (robotsMeta) {
+      robotsMeta.remove();
+    }
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.append(canonical);
+    }
+    canonical.href = `${window.location.origin}${window.location.pathname}`;
+
+    const schemaScript = schema ? document.createElement("script") : null;
+    if (schemaScript) {
+      schemaScript.type = "application/ld+json";
+      schemaScript.textContent = schema;
+      document.head.append(schemaScript);
+    }
+    return () => schemaScript?.remove();
+  }, [description, noIndex, schema, title]);
+
+  return null;
 }
 
 async function uploadProductImages(files, password, onAuthExpired) {
@@ -78,7 +125,13 @@ async function uploadProductImages(files, password, onAuthExpired) {
 function Header() {
   return (
     <header className="topbar">
-      <Link className="brand" to="/">well<span>ness</span></Link>
+      <Link className="brand" to="/">
+        <span className="brand-name">
+          <span className="brand-word">Well<span>ness</span></span>{" "}
+          <span className="brand-word">Boosted</span>
+        </span>
+        <span className="brand-domain">wellboosted.com</span>
+      </Link>
       <nav aria-label="Main navigation">
         <Link to="/">Catalog</Link>
       </nav>
@@ -136,6 +189,7 @@ function ShopPage() {
 
   return (
     <>
+      <PageMetadata title="Boost Your Wellness | Wellness Boosted" description={defaultSiteDescription} />
       <section className="intro">
         <p className="eyebrow">Thoughtful picks for feeling your best</p>
         <h1>Daily nutrition<em> built</em> for results</h1>
@@ -230,28 +284,50 @@ function ProductPage() {
 
   const retailerName = product.affiliateLink?.toLowerCase().includes("iherb.com") ? "iHerb" : "retailer";
   const highlights = getProductHighlights(product);
+  const productUrl = `${window.location.origin}/products/${encodeURIComponent(product.id)}`;
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.longDescription || product.description,
+    category: product.category,
+    url: productUrl,
+    ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
+    ...(product.images?.length ? { image: product.images } : {})
+  };
   return (
     <>
+      <PageMetadata
+        title={`${product.name} | ${siteName}`}
+        description={product.description || defaultSiteDescription}
+        structuredData={productSchema}
+      />
       <section className="detail-layout">
-        <div className="detail-gallery">
-          {product.images?.length ? (
-            product.images.map((image, index) => (
-              <a
-                className="detail-image-link"
-                href={product.affiliateLink}
-                key={`${image}-${index}`}
-                rel="sponsored noreferrer"
-                target="_blank"
-                aria-label={`View ${product.name} at ${retailerName}`}
-              >
-                <img src={image} alt={`${product.name} ${index + 1}`} />
-              </a>
-            ))
-          ) : (
-            <div className="detail-art" aria-hidden="true">
-              <span className="detail-cube" />
-            </div>
-          )}
+        <div className="detail-media">
+          <div className="detail-gallery">
+            {product.images?.length ? (
+              product.images.map((image, index) => (
+                <a
+                  className="detail-image-link"
+                  href={product.affiliateLink}
+                  key={`${image}-${index}`}
+                  rel="sponsored noreferrer"
+                  target="_blank"
+                  aria-label={`View ${product.name} at ${retailerName}`}
+                >
+                  <img src={image} alt={`${product.name} ${index + 1}`} />
+                </a>
+              ))
+            ) : (
+              <div className="detail-art" aria-hidden="true">
+                <span className="detail-cube" />
+              </div>
+            )}
+          </div>
+          <section className="detail-long-description" aria-labelledby="product-description-heading">
+            <h2 id="product-description-heading">About {product.name}</h2>
+            <p>{product.longDescription?.trim() || product.description}</p>
+          </section>
         </div>
         <div className="detail-copy">
           <p className="eyebrow">{product.category}</p>
@@ -262,7 +338,12 @@ function ProductPage() {
               </a>
             ) : product.name}
           </h1>
-          {product.quantity && <p className="detail-quantity">{product.quantity}</p>}
+          {(product.quantity || product.brand) && (
+            <div className="detail-product-meta">
+              {product.brand && <p className="detail-brand">{product.brand}</p>}
+              {product.quantity && <p className="detail-quantity">{product.quantity}</p>}
+            </div>
+          )}
           {(product.rating != null || product.reviewCount > 0 || product.trustNote) && (
             <div className="product-trust">
               {product.rating != null && (
@@ -287,7 +368,7 @@ function ProductPage() {
             </div>
           )}
           {product.affiliateLink && (
-            <a className="affiliate-link" href={product.affiliateLink} target="_blank" rel="sponsored noreferrer">
+            <a className="retailer-cta" href={product.affiliateLink} target="_blank" rel="sponsored noreferrer">
               Check today&apos;s deal at {retailerName} <span aria-hidden="true">→</span>
             </a>
           )}
@@ -313,6 +394,11 @@ function ProductPage() {
 
 function AboutContactPage() {
   return (
+    <>
+    <PageMetadata
+      title={`About & Contact | ${siteName}`}
+      description="Learn about Wellness Boosted and contact us with questions about our wellness product guides."
+    />
     <article className="legal-page">
       <Link className="back-link" to="/">← Back to main</Link>
       <p className="eyebrow">wellness</p>
@@ -336,11 +422,17 @@ function AboutContactPage() {
         </p>
       </section>
     </article>
+    </>
   );
 }
 
 function PrivacyTermsPage() {
   return (
+    <>
+    <PageMetadata
+      title={`Privacy, Terms & Disclosure | ${siteName}`}
+      description="Read the privacy policy, terms of use, medical disclaimer, and affiliate disclosure for Wellness Boosted."
+    />
     <article className="legal-page">
       <Link className="back-link" to="/">← Back to main</Link>
       <p className="eyebrow">Site information</p>
@@ -398,6 +490,7 @@ function PrivacyTermsPage() {
         </p>
       </section>
     </article>
+    </>
   );
 }
 
@@ -549,6 +642,8 @@ function AdminPage() {
   const editedProduct = productId ? products.find((product) => product.id === productId) : null;
 
   return (
+    <>
+    <PageMetadata title={`Admin | ${siteName}`} description="Manage Wellness Boosted products." noIndex />
     <section className="admin-page">
       <Link className="back-link" to="/">← Back to main</Link>
       <div className="admin-heading">
@@ -634,6 +729,7 @@ function AdminPage() {
       )}
       <button className="admin-shop-link" onClick={() => navigate("/")} type="button">View storefront</button>
     </section>
+    </>
   );
 }
 
@@ -663,6 +759,7 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
       const productData = {
         name: formData.get("name"),
         category: formData.get("category"),
+        brand: formData.get("brand"),
         tag: formData.get("tag"),
         quantity: formData.get("quantity"),
         description: formData.get("description"),
@@ -720,6 +817,10 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
       <label>
         Category
         <input autoComplete="off" defaultValue={product?.category || ""} maxLength="60" name="category" placeholder="e.g. Hot Meals" required />
+      </label>
+      <label>
+        Brand
+        <input autoComplete="off" defaultValue={product?.brand || ""} maxLength="120" name="brand" placeholder="e.g. California Gold Nutrition" />
       </label>
       <label>
         Tag / group
@@ -798,9 +899,12 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
       {saved && <p className="form-success" role="status">Product added to the shop.</p>}
-      <button className="submit-button" disabled={isSaving} type="submit">
-        {isSaving ? "Uploading and saving…" : product ? "Save changes" : "Add product"}
-      </button>
+      <div className="form-actions">
+        <button className="submit-button" disabled={isSaving} type="submit">
+          {isSaving ? "Uploading and saving…" : product ? "Save changes" : "Add product"}
+        </button>
+        {product && <Link className="text-button" to="/admin/products">Cancel</Link>}
+      </div>
     </form>
   );
 }
@@ -813,6 +917,7 @@ function ProductImport({ password, onAuthExpired, onImported }) {
     id: "product-collagen-01",
     tag: "collagen",
     name: "Collagen",
+    brand: "",
     category: "Supplements",
     quantity: "464 g",
     description: "Supports skin and joint health.",
@@ -1014,7 +1119,7 @@ function AppRoutes() {
         </Routes>
       </main>
       <footer>
-        <p>Your well-being is our number one priority. Every day counts.</p>
+        <p>Your well-being is your number one priority. Every day counts.</p>
         <p>© 2026 JenkiLee. All rights reserved. Disclosure: We may earn a small commission from the retailer if you buy through our links, at no extra cost to you.</p>
         <p className="footer-legal-links">
           <Link to="/about-contact">About &amp; Contact</Link>

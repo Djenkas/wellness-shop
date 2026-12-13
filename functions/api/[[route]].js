@@ -11,7 +11,6 @@ const allowedImageHost = "res.cloudinary.com";
 const orderedSeedProducts = seedProducts.map((product, sortOrder) => ({
   ...product,
   id: `seed-${product.id}`,
-  tag: product.id,
   status: "active",
   sortOrder
 }));
@@ -101,6 +100,14 @@ async function listProducts(kv) {
   await kv.put(productsInitializedKey, "true");
   const products = await Promise.all(keys.map(({ name }) => kv.get(name, "json")));
   const savedProducts = products.filter(Boolean);
+  const seedProductsById = new Map(orderedSeedProducts.map((product) => [product.id, product]));
+  await Promise.all(savedProducts.map(async (product) => {
+    const seedProduct = seedProductsById.get(product.id);
+    if (seedProduct && product.tag === product.id.slice("seed-".length)) {
+      product.tag = seedProduct.tag;
+      await kv.put(`${productPrefix}${product.id}`, JSON.stringify(product));
+    }
+  }));
   if (await kv.get(productOrderKey) === "manual") {
     return savedProducts.sort(
       (left, right) => (left.sortOrder ?? Number.MAX_SAFE_INTEGER) - (right.sortOrder ?? Number.MAX_SAFE_INTEGER)
@@ -203,6 +210,7 @@ app.post("/products", async (c) => {
   const {
     name,
     category,
+    brand = "",
     quantity = "",
     description,
     longDescription = "",
@@ -223,6 +231,7 @@ app.post("/products", async (c) => {
   if (
     typeof name !== "string" || !name.trim() || name.trim().length > 120
     || typeof category !== "string" || !category.trim() || category.trim().length > 60
+    || typeof brand !== "string" || brand.trim().length > 120
     || typeof quantity !== "string" || quantity.trim().length > 120
     || typeof tag !== "string" || tag.trim().length > 120
     || typeof description !== "string" || !description.trim() || description.trim().length > 2000
@@ -248,6 +257,7 @@ app.post("/products", async (c) => {
     id: crypto.randomUUID(),
     name: name.trim(),
     category: category.trim(),
+    brand: brand.trim(),
     tag: tag.trim(),
     quantity: quantity.trim(),
     description: description.trim(),
@@ -310,6 +320,7 @@ app.post("/products/import", async (c) => {
     const {
       name,
       category,
+      brand = "",
       tag = "",
       quantity = "",
       description,
@@ -330,6 +341,7 @@ app.post("/products/import", async (c) => {
     const invalidFields = [];
     if (typeof name !== "string" || !name.trim() || name.trim().length > 120) invalidFields.push("name");
     if (typeof category !== "string" || !category.trim() || category.trim().length > 60) invalidFields.push("category");
+    if (typeof brand !== "string" || brand.trim().length > 120) invalidFields.push("brand");
     if (typeof tag !== "string" || tag.trim().length > 120) invalidFields.push("tag");
     if (typeof quantity !== "string" || quantity.trim().length > 120) invalidFields.push("quantity");
     if (typeof description !== "string" || !description.trim() || description.trim().length > 2000) invalidFields.push("description");
@@ -353,6 +365,7 @@ app.post("/products/import", async (c) => {
       id,
       name: name.trim(),
       category: category.trim(),
+      brand: brand.trim(),
       tag: tag.trim(),
       quantity: quantity.trim(),
       description: description.trim(),
@@ -429,6 +442,7 @@ app.put("/products/:id", async (c) => {
   const {
     name,
     category,
+    brand = "",
     quantity = "",
     description,
     longDescription = "",
@@ -449,6 +463,7 @@ app.put("/products/:id", async (c) => {
   if (
     typeof name !== "string" || !name.trim() || name.trim().length > 120
     || typeof category !== "string" || !category.trim() || category.trim().length > 60
+    || typeof brand !== "string" || brand.trim().length > 120
     || typeof quantity !== "string" || quantity.trim().length > 120
     || typeof tag !== "string" || tag.trim().length > 120
     || typeof description !== "string" || !description.trim() || description.trim().length > 2000
@@ -472,6 +487,7 @@ app.put("/products/:id", async (c) => {
     ...existing,
     name: name.trim(),
     category: category.trim(),
+    brand: brand.trim(),
     tag: tag.trim(),
     quantity: quantity.trim(),
     description: description.trim(),

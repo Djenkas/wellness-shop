@@ -41,13 +41,29 @@ a {
 }
 
 .brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+}
+
+.brand-name {
+  color: #242820;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -1.5px;
 }
 
-.brand span {
+.brand-word > span {
   color: #82916f;
+}
+
+.brand-domain {
+  margin-top: 4px;
+  color: #777972;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.3px;
 }
 
 .topbar nav {
@@ -571,13 +587,16 @@ p {
 
 .detail-layout {
   max-width: 1100px;
-  min-height: 70vh;
   margin: 0 auto;
-  padding: 65px 24px 100px;
+  padding: 48px 24px 56px;
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
-  align-items: center;
+  align-items: start;
   gap: 70px;
+}
+
+.detail-media {
+  min-width: 0;
 }
 
 .detail-gallery {
@@ -668,10 +687,23 @@ p {
   line-height: 1.8;
 }
 
-.detail-quantity {
+.detail-product-meta {
   margin: -10px 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.detail-quantity,
+.detail-brand {
+  margin: 0;
   color: #777972;
   font-size: 13px;
+}
+
+.detail-brand {
+  text-align: left;
 }
 
 .detail-long-description {
@@ -681,6 +713,21 @@ p {
   font-size: 14px;
   line-height: 1.8;
   white-space: pre-line;
+}
+
+.detail-media .detail-long-description {
+  max-width: none;
+  margin: 24px 0 0;
+}
+
+.detail-long-description h2 {
+  margin: 0 0 10px;
+  color: #242820;
+  font-size: 22px;
+}
+
+.detail-long-description p {
+  margin: 0;
 }
 
 .product-trust {
@@ -765,7 +812,7 @@ p {
   font-weight: 700;
 }
 
-.affiliate-link {
+.retailer-cta {
   width: 100%;
   min-height: 54px;
   margin-top: 4px;
@@ -785,8 +832,8 @@ p {
   transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.affiliate-link:hover,
-.affiliate-link:focus-visible {
+.retailer-cta:hover,
+.retailer-cta:focus-visible {
   transform: translateY(-2px);
   background: #376d00;
   box-shadow: 0 7px 16px #45850035;
@@ -794,7 +841,7 @@ p {
   outline-offset: 3px;
 }
 
-.affiliate-link span {
+.retailer-cta span {
   font-size: 20px;
 }
 
@@ -1137,6 +1184,12 @@ p {
   font-weight: 600;
 }
 
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .submit-button:disabled {
   cursor: wait;
   opacity: 0.65;
@@ -1377,7 +1430,7 @@ footer p + p {
   }
 
   .detail-layout {
-    padding: 40px 20px 60px;
+    padding: 32px 20px 40px;
     grid-template-columns: 1fr;
     gap: 30px;
   }
@@ -1477,7 +1530,7 @@ footer p + p {
   }
 
   .detail-layout {
-    padding: 32px 16px 48px;
+    padding: 28px 16px 36px;
   }
 
   .related-products {
