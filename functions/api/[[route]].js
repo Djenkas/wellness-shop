@@ -57,6 +57,10 @@ function isHttpUrl(value) {
   }
 }
 
+function isValidPrice(value) {
+  return value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+}
+
 function isCloudinaryImageUrl(value, cloudName) {
   try {
     const url = new URL(value);
@@ -215,6 +219,11 @@ app.post("/products", async (c) => {
     description,
     longDescription = "",
     highlights = [],
+    currency = "EUR",
+    price = null,
+    oldPrice = null,
+    isOnSale = false,
+    isBestSeller = false,
     rating = null,
     reviewCount = null,
     trustNote = "",
@@ -238,6 +247,9 @@ app.post("/products", async (c) => {
     || typeof longDescription !== "string" || longDescription.trim().length > 5000
     || !Array.isArray(highlights) || highlights.length > 3
     || highlights.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 200)
+    || !["EUR", "USD"].includes(currency)
+    || !isValidPrice(price) || !isValidPrice(oldPrice)
+    || typeof isOnSale !== "boolean" || typeof isBestSeller !== "boolean"
     || (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5))
     || (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0))
     || typeof trustNote !== "string" || trustNote.trim().length > 180
@@ -263,6 +275,11 @@ app.post("/products", async (c) => {
     description: description.trim(),
     longDescription: longDescription.trim(),
     highlights: highlights.map((item) => item.trim()),
+    currency,
+    price,
+    oldPrice,
+    isOnSale,
+    isBestSeller,
     rating,
     reviewCount,
     trustNote: trustNote.trim(),
@@ -307,7 +324,11 @@ app.post("/products/import", async (c) => {
   ) + 1;
 
   for (const [index, item] of productsToImport.entries()) {
-    const id = typeof item?.id === "string" ? item.id.trim() : "";
+    const id = typeof item?.id === "string"
+      ? item.id.trim()
+      : Number.isSafeInteger(item?.id) && item.id > 0
+        ? String(item.id)
+        : "";
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(id)) {
       skipped.push({ index: index + 1, id: id || "(missing)", reason: "Provide a unique ID using letters, numbers, dots, underscores, or hyphens." });
       continue;
@@ -326,6 +347,11 @@ app.post("/products/import", async (c) => {
       description,
       longDescription = "",
       highlights = [],
+      currency = "EUR",
+      price = null,
+      oldPrice = null,
+      isOnSale = false,
+      isBestSeller = false,
       rating = null,
       reviewCount = null,
       trustNote = "",
@@ -349,6 +375,11 @@ app.post("/products/import", async (c) => {
     if (!Array.isArray(highlights) || highlights.length > 3 || highlights.some(
       (highlight) => typeof highlight !== "string" || !highlight.trim() || highlight.trim().length > 200
     )) invalidFields.push("highlights");
+    if (!["EUR", "USD"].includes(currency)) invalidFields.push("currency");
+    if (!isValidPrice(price)) invalidFields.push("price");
+    if (!isValidPrice(oldPrice)) invalidFields.push("oldPrice");
+    if (typeof isOnSale !== "boolean") invalidFields.push("isOnSale");
+    if (typeof isBestSeller !== "boolean") invalidFields.push("isBestSeller");
     if (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5)) invalidFields.push("rating");
     if (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0)) invalidFields.push("reviewCount");
     if (typeof trustNote !== "string" || trustNote.trim().length > 180) invalidFields.push("trustNote");
@@ -371,6 +402,11 @@ app.post("/products/import", async (c) => {
       description: description.trim(),
       longDescription: longDescription.trim(),
       highlights: highlights.map((highlight) => highlight.trim()),
+      currency,
+      price,
+      oldPrice,
+      isOnSale,
+      isBestSeller,
       rating,
       reviewCount,
       trustNote: trustNote.trim(),
@@ -447,6 +483,11 @@ app.put("/products/:id", async (c) => {
     description,
     longDescription = "",
     highlights = [],
+    currency = existing.currency || "EUR",
+    price = existing.price ?? null,
+    oldPrice = existing.oldPrice ?? null,
+    isOnSale = existing.isOnSale ?? false,
+    isBestSeller = existing.isBestSeller ?? false,
     rating = null,
     reviewCount = null,
     trustNote = "",
@@ -470,6 +511,9 @@ app.put("/products/:id", async (c) => {
     || typeof longDescription !== "string" || longDescription.trim().length > 5000
     || !Array.isArray(highlights) || highlights.length > 3
     || highlights.some((item) => typeof item !== "string" || !item.trim() || item.trim().length > 200)
+    || !["EUR", "USD"].includes(currency)
+    || !isValidPrice(price) || !isValidPrice(oldPrice)
+    || typeof isOnSale !== "boolean" || typeof isBestSeller !== "boolean"
     || (rating !== null && (typeof rating !== "number" || rating < 0 || rating > 5))
     || (reviewCount !== null && (!Number.isInteger(reviewCount) || reviewCount < 0))
     || typeof trustNote !== "string" || trustNote.trim().length > 180
@@ -493,6 +537,11 @@ app.put("/products/:id", async (c) => {
     description: description.trim(),
     longDescription: longDescription.trim(),
     highlights: highlights.map((item) => item.trim()),
+    currency,
+    price,
+    oldPrice,
+    isOnSale,
+    isBestSeller,
     rating,
     reviewCount,
     trustNote: trustNote.trim(),

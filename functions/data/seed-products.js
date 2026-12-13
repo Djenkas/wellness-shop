@@ -2,7 +2,7 @@ export const seedProducts = [
   {
     "id": "1",
     "tag": "collagen",
-    "name": "Collagen",
+    "name": "Collagen UP",
     "brand": "",
     "quantity": "464 g",
     "category": "Bones, joints and Cartilage",
@@ -28,7 +28,8 @@ export const seedProducts = [
     "longDescription": "Magnesium Bisglycinate is a highly bioavailable form of magnesium that can help promote relaxation and support restful sleep. Magnesium plays a key role in regulating neurotransmitters and calming the nervous system, making it an essential mineral for those seeking better sleep quality.",
     "highlights": [
       "Promotes relaxation",
-      "Supports restful sleep"
+      "Supports restful sleep",
+      "Highly bioavailable form of magnesium"
     ],
     "affiliateLink": "https://www.iherb.com",
     "images": [],
@@ -45,7 +46,8 @@ export const seedProducts = [
     "longDescription": "Creatine Monohydrate is a well-researched supplement that can enhance muscle strength, power, and performance during high-intensity workouts. It helps replenish ATP (adenosine triphosphate) stores in the muscles, allowing for improved energy production and endurance during exercise.",
     "highlights": [
       "Supports muscle strength",
-      "Enhances power and performance"
+      "Enhances power and performance",
+      "Improves exercise endurance"
     ],
     "affiliateLink": "https://www.iherb.com",
     "images": [],

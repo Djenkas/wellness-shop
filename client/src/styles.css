@@ -453,6 +453,37 @@ p {
   background: #f3f5ef;
 }
 
+.product-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-image-stage > .product-badges {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+}
+
+.product-badge {
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.sale-badge {
+  background: #c83c35;
+}
+
+.bestseller-badge {
+  background: #3c7b43;
+}
+
 .product-card-preview:nth-child(6n + 2) .preview-image-stage {
   background: #f7f3ed;
 }
@@ -579,6 +610,26 @@ p {
   font-size: 12px;
 }
 
+.preview-prices,
+.detail-prices {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.preview-prices {
+  color: #242820;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.preview-prices del,
+.detail-prices del {
+  color: #85877f;
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .message,
 .page-message {
   padding: 24px 0;
@@ -693,6 +744,20 @@ p {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+}
+
+.detail-badges {
+  margin: 0 0 14px;
+}
+
+.detail-prices {
+  margin: 0 0 18px;
+  color: #242820;
+  font-size: 20px;
+}
+
+.detail-prices del {
+  font-size: 14px;
 }
 
 .detail-quantity,
@@ -888,6 +953,28 @@ p {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+.admin-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.admin-form .admin-checkbox-row > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-form .admin-checkbox-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: #458500;
 }
 
 .admin-page {
@@ -1251,6 +1338,12 @@ footer p + p {
   color: #59664f;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.legal-page a.contact-email,
+.legal-page a.contact-email:hover {
+  color: inherit;
+  text-decoration: none;
 }
 
 .footer-legal-links a:hover,

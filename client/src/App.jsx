@@ -12,6 +12,10 @@ import {
 const adminPasswordKey = "wellness-shop-admin-password";
 const siteName = "Wellness Boosted";
 const defaultSiteDescription = "Thoughtful wellness products and practical recommendations to help you boost your well-being.";
+const priceFormatters = {
+  EUR: new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }),
+  USD: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+};
 const categoryOrder = [
   "Powdered Meals",
   "Hot Meals",
@@ -44,6 +48,10 @@ function getProductHighlights(product) {
     return product.highlights;
   }
   return product.description?.trim() ? [product.description.trim()] : [];
+}
+
+function formatPrice(price, currency = "EUR") {
+  return typeof price === "number" ? priceFormatters[currency].format(price) : "";
 }
 
 function PageMetadata({ title, description, structuredData, noIndex = false }) {
@@ -144,6 +152,12 @@ function ProductTile({ product }) {
   return (
     <Link className="product-card-preview" to={`/products/${product.id}`}>
       <span className="preview-image-stage">
+        {(product.isOnSale || product.isBestSeller) && (
+          <span className="product-badges">
+            {product.isOnSale && <span className="product-badge sale-badge">Sale</span>}
+            {product.isBestSeller && <span className="product-badge bestseller-badge">Best seller</span>}
+          </span>
+        )}
         {hasImage ? (
           <img src={product.images[0]} alt={`${product.name} product`} />
         ) : (
@@ -157,6 +171,12 @@ function ProductTile({ product }) {
         <span className="preview-category">{product.category}</span>
         <span className="preview-title">{product.name}</span>
         {product.quantity && <span className="preview-quantity">{product.quantity}</span>}
+        {(product.price != null || product.oldPrice != null) && (
+          <span className="preview-prices">
+            {product.price != null && <span>{formatPrice(product.price, product.currency)}</span>}
+            {product.oldPrice != null && <del>{formatPrice(product.oldPrice, product.currency)}</del>}
+          </span>
+        )}
       </span>
     </Link>
   );
@@ -293,7 +313,15 @@ function ProductPage() {
     category: product.category,
     url: productUrl,
     ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
-    ...(product.images?.length ? { image: product.images } : {})
+    ...(product.images?.length ? { image: product.images } : {}),
+    ...(typeof product.price === "number" ? {
+      offers: {
+        "@type": "Offer",
+        price: product.price,
+        priceCurrency: product.currency || "EUR",
+        url: product.affiliateLink || productUrl
+      }
+    } : {})
   };
   return (
     <>
@@ -342,6 +370,18 @@ function ProductPage() {
             <div className="detail-product-meta">
               {product.brand && <p className="detail-brand">{product.brand}</p>}
               {product.quantity && <p className="detail-quantity">{product.quantity}</p>}
+            </div>
+          )}
+          {(product.isOnSale || product.isBestSeller) && (
+            <div className="product-badges detail-badges">
+              {product.isOnSale && <span className="product-badge sale-badge">Sale</span>}
+              {product.isBestSeller && <span className="product-badge bestseller-badge">Best seller</span>}
+            </div>
+          )}
+          {(product.price != null || product.oldPrice != null) && (
+            <div className="detail-prices" aria-label="Product price">
+              {product.price != null && <strong>{formatPrice(product.price, product.currency)}</strong>}
+              {product.oldPrice != null && <del>{formatPrice(product.oldPrice, product.currency)}</del>}
             </div>
           )}
           {(product.rating != null || product.reviewCount > 0 || product.trustNote) && (
@@ -414,8 +454,10 @@ function AboutContactPage() {
 
       <section>
         <h2>Contact</h2>
-        <p>Have a question about a listed product or a general inquiry? Email us:</p>
-        <p><a href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a></p>
+        <p>
+          Have a question about a listed product or a general inquiry? Email us at{" "}
+          <a className="contact-email" href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a>.
+        </p>
         <p>
           For order tracking, shipping, payments, or returns, please contact the retailer directly using your
           order confirmation.
@@ -486,7 +528,7 @@ function PrivacyTermsPage() {
         <h3>Your privacy requests</h3>
         <p>
           To ask about personal information you have sent us or request its correction or deletion, email
-          <a href="mailto:jenkilee.wellness@gmail.com"> jenkilee.wellness@gmail.com</a>.
+          {" "}<a className="contact-email" href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a>.
         </p>
       </section>
     </article>
@@ -763,7 +805,13 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
         tag: formData.get("tag"),
         quantity: formData.get("quantity"),
         description: formData.get("description"),
+        longDescription: formData.get("longDescription"),
         highlights: formData.get("highlights").split("\n").map((item) => item.trim()).filter(Boolean),
+        currency: formData.get("currency"),
+        price: formData.get("price") ? Number(formData.get("price")) : null,
+        oldPrice: formData.get("oldPrice") ? Number(formData.get("oldPrice")) : null,
+        isOnSale: formData.get("isOnSale") === "on",
+        isBestSeller: formData.get("isBestSeller") === "on",
         rating: formData.get("rating") ? Number(formData.get("rating")) : null,
         reviewCount: formData.get("reviewCount") ? Number(formData.get("reviewCount")) : null,
         trustNote: formData.get("trustNote"),
@@ -835,6 +883,16 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
         <textarea defaultValue={product?.description || ""} maxLength="2000" name="description" rows="3" required />
       </label>
       <label>
+        Long description
+        <textarea
+          defaultValue={product?.longDescription || ""}
+          maxLength="5000"
+          name="longDescription"
+          placeholder="Add the full product description shown below its image."
+          rows="6"
+        />
+      </label>
+      <label>
         Product highlights (one per line, up to 3)
         <textarea
           defaultValue={product ? getProductHighlights(product).join("\n") : ""}
@@ -843,6 +901,33 @@ function ProductForm({ product, password, onAuthExpired, onSaved }) {
           rows="4"
         />
       </label>
+      <div className="admin-field-row">
+        <label>
+          Currency
+          <select defaultValue={product?.currency || "EUR"} name="currency">
+            <option value="EUR">EUR — Euro</option>
+            <option value="USD">USD — US Dollar</option>
+          </select>
+        </label>
+        <label>
+          Price
+          <input defaultValue={product?.price ?? ""} min="0" name="price" placeholder="e.g. 24.99" step="0.01" type="number" />
+        </label>
+      </div>
+      <label>
+        Old price
+        <input defaultValue={product?.oldPrice ?? ""} min="0" name="oldPrice" placeholder="e.g. 29.99" step="0.01" type="number" />
+      </label>
+      <div className="admin-checkbox-row">
+        <label>
+          <input defaultChecked={product?.isOnSale === true} name="isOnSale" type="checkbox" />
+          On sale
+        </label>
+        <label>
+          <input defaultChecked={product?.isBestSeller === true} name="isBestSeller" type="checkbox" />
+          Best seller
+        </label>
+      </div>
       <div className="admin-field-row">
         <label>
           Retailer rating (optional)
@@ -914,7 +999,7 @@ function ProductImport({ password, onAuthExpired, onImported }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [jsonText, setJsonText] = useState(JSON.stringify([{
-    id: "product-collagen-01",
+    id: 1001,
     tag: "collagen",
     name: "Collagen",
     brand: "",
@@ -922,6 +1007,11 @@ function ProductImport({ password, onAuthExpired, onImported }) {
     quantity: "464 g",
     description: "Supports skin and joint health.",
     longDescription: "Full product description.",
+    currency: "EUR",
+    price: 24.99,
+    oldPrice: 29.99,
+    isOnSale: true,
+    isBestSeller: false,
     highlights: [
       "Add a verified product fact.",
       "Add another product benefit or quality detail.",
@@ -1001,7 +1091,8 @@ function ProductImport({ password, onAuthExpired, onImported }) {
     <div className="import-page">
       <p className="field-note">
         Import adds new products only. Existing IDs are skipped; change a skipped ID in the JSON file and retry to add it as a new product.
-        Each product needs a unique <code>id</code>; use <code>tag</code> for a group/category label.
+        Each product needs a unique numeric <code>id</code> (for example <code>1001</code>); use <code>tag</code> for a group/category label.
+        Set <code>currency</code> to <code>EUR</code> or <code>USD</code>; prices use that currency. <code>isOnSale</code> / <code>isBestSeller</code> accept <code>true</code> or <code>false</code>.
       </p>
       <form className="admin-form" onSubmit={importFile}>
         <label>
