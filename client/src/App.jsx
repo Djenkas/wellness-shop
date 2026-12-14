@@ -484,9 +484,11 @@ function PrivacyTermsPage() {
       <section>
         <h2>Affiliate Disclosure</h2>
         <p>
-          JenkiLee is operated by an individual affiliate marketer. Some links on this website are affiliate
+          Wellness Boosted is operated by an individual affiliate marketer. Some links on this website are affiliate
           links to third-party retailers. If you click one and make a purchase, we may earn a small commission
-          at no extra cost to you. We aim to feature products we have researched and believe may offer value.
+          at no extra cost to you and you may also receive discount or other benefits. Here you will find best sellers
+          or products on sale from reputable retailers, but we do not guarantee that any product is the best or only option for your needs.
+          We aim to feature products we have researched and believe may offer value. Thank you for your trust.
           Retailer discounts, prices, and availability may change.
         </p>
       </section>
@@ -502,7 +504,7 @@ function PrivacyTermsPage() {
         </p>
         <h3>Third-party purchases</h3>
         <p>
-          JenkiLee does not sell, store, or ship products. Transactions, payments, shipping, returns, and
+          Wellness Boosted does not sell, store, or ship products. Transactions, payments, shipping, returns, and
           customer support are handled by the external retailer. Product prices, promotions, and availability
           can change on the retailer&apos;s website.
         </p>
