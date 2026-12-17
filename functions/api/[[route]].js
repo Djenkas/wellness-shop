@@ -418,9 +418,16 @@ app.post("/recommendations", async (c) => {
     return c.json({ error: "The recommendation service returned an invalid response. Please try again." }, 502);
   }
 
-  const recommendedCandidates = candidates
-    .filter(({ score }) => score > 0)
-    .slice(0, 2);
+  const normalizedReply = aiText.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const mentionedCandidates = candidates.filter(({ product }) => {
+    const normalizedName = product.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return normalizedName && normalizedReply.includes(normalizedName);
+  });
+  const mentionedIds = new Set(mentionedCandidates.map(({ product }) => product.id));
+  const recommendedCandidates = [
+    ...mentionedCandidates,
+    ...candidates.filter(({ product, score }) => score > 0 && !mentionedIds.has(product.id))
+  ].slice(0, 2);
   const recommendedProducts = recommendedCandidates.map(({ product, isNew }) => ({
       id: product.id,
       name: product.name,
