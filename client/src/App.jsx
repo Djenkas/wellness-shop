@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BrowserRouter,
   Link,
@@ -182,6 +182,168 @@ function ProductTile({ product }) {
   );
 }
 
+function RecommendationAssistant() {
+  const location = useLocation();
+  const [isOpen, setIsOpen] = useState(false);
+  const [isEnabled, setIsEnabled] = useState(null);
+  const [message, setMessage] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [messages, setMessages] = useState([
+    {
+      role: "assistant",
+      text: "Tell me your general wellness goal and I’ll look for matching products in our catalog."
+    }
+  ]);
+  const messageListRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/assistant/status")
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || "The wellness guide status could not be loaded.");
+        }
+        if (active) setIsEnabled(result.enabled === true);
+      })
+      .catch((error) => {
+        console.error("The wellness guide status could not be loaded.", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && messageListRef.current) {
+      messageListRef.current.scrollTop = messageListRef.current.scrollHeight;
+    }
+  }, [isOpen, messages]);
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const text = message.trim();
+    if (!text || isSending) return;
+
+    setMessage("");
+    setIsSending(true);
+    setMessages((currentMessages) => [...currentMessages, { role: "user", text }]);
+    try {
+      const history = messages
+        .filter((item) => item.role === "user" || item.role === "assistant")
+        .slice(-8)
+        .map(({ role, text: messageText }) => ({ role, text: messageText }));
+      const response = await fetch("/api/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, history })
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result?.error || "Recommendations are temporarily unavailable. Please try again.");
+      }
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        { role: "assistant", text: result.reply, products: result.products }
+      ]);
+    } catch (error) {
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        {
+          role: "assistant",
+          text: error.message || "Could not reach the recommendation service. Please try again."
+        }
+      ]);
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  if (!isEnabled || location.pathname.startsWith("/admin")) return null;
+
+  return (
+    <aside className="recommendation-assistant" aria-label="Supplement suggestion assistant">
+      {isOpen && (
+        <section className="assistant-panel" aria-label="Supplement recommendations">
+          <div className="assistant-header">
+            <div className="assistant-identity">
+              <span className="assistant-mascot" aria-hidden="true">
+                <span className="assistant-mascot-leaf" />
+                <span className="assistant-mascot-eye assistant-mascot-eye-left"><i /></span>
+                <span className="assistant-mascot-eye assistant-mascot-eye-right"><i /></span>
+              </span>
+              <span className="assistant-title">
+                <strong>Wellness guide</strong>
+                <span>Product suggestions from our catalog</span>
+              </span>
+            </div>
+            <button
+              aria-label="Close wellness guide"
+              className="assistant-close"
+              onClick={() => setIsOpen(false)}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+          <div className="assistant-messages" ref={messageListRef} aria-live="polite">
+            {messages.map((item, index) => (
+              <div className={`assistant-message ${item.role}`} key={`${index}-${item.role}`}>
+                <p>{item.text}</p>
+                {item.products?.map((product) => (
+                  <article className="assistant-product" key={product.id}>
+                    {product.image && <img src={product.image} alt="" loading="lazy" />}
+                    <div>
+                      <span>{product.category}</span>
+                      {(product.isOnSale || product.isNew) && (
+                        <span className="assistant-product-badges">
+                          {product.isOnSale && <span className="assistant-product-badge sale">On sale</span>}
+                          {product.isNew && <span className="assistant-product-badge new">New</span>}
+                        </span>
+                      )}
+                      <Link to={`/products/${encodeURIComponent(product.id)}`}>{product.name}</Link>
+                      {product.affiliateLink && (
+                        <a href={product.affiliateLink} rel="sponsored noreferrer" target="_blank">
+                          Check today&apos;s deal <span aria-hidden="true">→</span>
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ))}
+            {isSending && <p className="assistant-thinking" role="status">Finding a match…</p>}
+          </div>
+          <form className="assistant-form" onSubmit={sendMessage}>
+            <label className="assistant-sr-only" htmlFor="assistant-message">Your general wellness goal</label>
+            <input
+              autoComplete="off"
+              id="assistant-message"
+              maxLength={1000}
+              onChange={(event) => setMessage(event.target.value)}
+              placeholder="What are you looking for?"
+              value={message}
+            />
+            <button disabled={isSending || !message.trim()} type="submit">Ask</button>
+          </form>
+          <p className="assistant-disclaimer">
+            General shopping information only, not medical advice. Ask a healthcare professional about health conditions, medications, or pregnancy.
+          </p>
+        </section>
+      )}
+      <button
+        aria-expanded={isOpen}
+        aria-label={isOpen ? "Close wellness guide" : "Get supplement suggestions"}
+        className="assistant-toggle"
+        onClick={() => setIsOpen((open) => !open)}
+        type="button"
+      >
+        {isOpen ? "Close" : "Need help choosing?"}
+      </button>
+    </aside>
+  );
+}
+
 function ShopPage() {
   const [products, setProducts] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("All items");
@@ -211,7 +373,6 @@ function ShopPage() {
     <>
       <PageMetadata title="Boost Your Wellness | Wellness Boosted" description={defaultSiteDescription} />
       <section className="intro">
-        <p className="eyebrow">Thoughtful picks for feeling your best</p>
         <h1>Daily nutrition<em> built</em> for results</h1>
       </section>
 
@@ -433,6 +594,42 @@ function ProductPage() {
 }
 
 function AboutContactPage() {
+  const [contactStatus, setContactStatus] = useState("");
+  const [contactError, setContactError] = useState("");
+  const [isSendingContact, setIsSendingContact] = useState(false);
+
+  async function sendContactMessage(event) {
+    event.preventDefault();
+    if (isSendingContact) return;
+    setContactError("");
+    setContactStatus("");
+    setIsSendingContact(true);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          message: formData.get("message"),
+          website: formData.get("website")
+        })
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result?.error || "Your message could not be sent. Please try again.");
+      }
+      form.reset();
+      setContactStatus("Thanks! Your message has been sent.");
+    } catch (error) {
+      setContactError(error.message || "Your message could not be sent. Please try again.");
+    } finally {
+      setIsSendingContact(false);
+    }
+  }
+
   return (
     <>
     <PageMetadata
@@ -455,13 +652,38 @@ function AboutContactPage() {
       <section>
         <h2>Contact</h2>
         <p>
-          Have a question about a listed product or a general inquiry? Email us at{" "}
-          <a className="contact-email" href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a>.
+          Have a question about a listed product or a general inquiry? <a href="#contact-form">Contact here</a>.
         </p>
         <p>
           For order tracking, shipping, payments, or returns, please contact the retailer directly using your
           order confirmation.
         </p>
+      </section>
+      <section id="contact-form" className="contact-form-section">
+        <h2>Send us a message</h2>
+        <form className="contact-form" onSubmit={sendContactMessage}>
+          <label>
+            Name
+            <input autoComplete="name" maxLength="100" name="name" required />
+          </label>
+          <label>
+            Email
+            <input autoComplete="email" maxLength="254" name="email" required type="email" />
+          </label>
+          <label>
+            Message
+            <textarea maxLength="5000" name="message" required rows="6" />
+          </label>
+          <label className="contact-form-honeypot" aria-hidden="true">
+            Website
+            <input autoComplete="off" name="website" tabIndex="-1" />
+          </label>
+          {contactError && <p className="form-error" role="alert">{contactError}</p>}
+          {contactStatus && <p className="form-success" role="status">{contactStatus}</p>}
+          <button className="submit-button" disabled={isSendingContact} type="submit">
+            {isSendingContact ? "Sending…" : "Send message"}
+          </button>
+        </form>
       </section>
     </article>
     </>
@@ -514,7 +736,14 @@ function PrivacyTermsPage() {
         <h2>Privacy Policy</h2>
         <p>
           We do not collect payment details, home addresses, or sensitive personal records through this
-          website. If you email us, we use your email address and message to respond to your inquiry.
+          website. If you use the contact form, we use your name, email address, and message to respond to your
+          inquiry. The message is delivered through Cloudflare Email Service; it is not stored by this website.
+        </p>
+        <h3>Wellness guide</h3>
+        <p>
+          If you use the wellness guide, your message is sent to Cloudflare Workers AI to find relevant
+          products from our catalog. We do not save chat messages in this app. Please do not include
+          sensitive personal or medical information.
         </p>
         <h3>Cookies &amp; analytics</h3>
         <p>
@@ -529,8 +758,8 @@ function PrivacyTermsPage() {
         </p>
         <h3>Your privacy requests</h3>
         <p>
-          To ask about personal information you have sent us or request its correction or deletion, email
-          {" "}<a className="contact-email" href="mailto:jenkilee.wellness@gmail.com">jenkilee.wellness@gmail.com</a>.
+          To ask about personal information you have sent us or request its correction or deletion, use the
+          {" "}<Link to="/about-contact#contact-form">contact form</Link>.
         </p>
       </section>
     </article>
@@ -548,13 +777,17 @@ function AdminPage() {
   const [products, setProducts] = useState([]);
   const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [notice, setNotice] = useState("");
+  const [assistantEnabled, setAssistantEnabled] = useState(null);
+  const [isSavingAssistantSetting, setIsSavingAssistantSetting] = useState(false);
   const mode = productId
     ? "edit"
     : location.pathname === "/admin/products"
       ? "manage"
       : location.pathname === "/admin/import"
         ? "import"
-        : "add";
+        : location.pathname === "/admin/settings"
+          ? "settings"
+          : "add";
 
   async function authenticate(event) {
     event.preventDefault();
@@ -598,7 +831,7 @@ function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated || mode === "add") return;
+    if (!isAuthenticated || mode === "add" || mode === "settings") return;
     let active = true;
     setIsLoadingProducts(true);
     getAdminProducts(password)
@@ -611,6 +844,28 @@ function AdminPage() {
       .finally(() => {
         if (active) setIsLoadingProducts(false);
       });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, mode, password]);
+
+  useEffect(() => {
+    if (!isAuthenticated || mode !== "settings") return;
+    let active = true;
+    setAssistantEnabled(null);
+    setError("");
+    fetch("/api/admin/settings/assistant", {
+      headers: { "x-admin-password": password }
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) {
+        handleUnauthorized(response);
+        throw new Error(result.error || "Settings could not be loaded.");
+      }
+      if (active) setAssistantEnabled(result.enabled === true);
+    }).catch((loadError) => {
+      if (active) setError(loadError.message);
+    });
     return () => {
       active = false;
     };
@@ -683,6 +938,33 @@ function AdminPage() {
     setIsAuthenticated(false);
   }
 
+  async function saveAssistantSetting(enabled) {
+    setError("");
+    setNotice("");
+    setIsSavingAssistantSetting(true);
+    try {
+      const response = await fetch("/api/admin/settings/assistant", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-password": password
+        },
+        body: JSON.stringify({ enabled })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        handleUnauthorized(response);
+        throw new Error(result.error || "The wellness guide setting could not be saved.");
+      }
+      setAssistantEnabled(result.enabled === true);
+      setNotice(`Wellness guide ${result.enabled ? "enabled" : "disabled"}.`);
+    } catch (saveError) {
+      setError(saveError.message);
+    } finally {
+      setIsSavingAssistantSetting(false);
+    }
+  }
+
   const editedProduct = productId ? products.find((product) => product.id === productId) : null;
 
   return (
@@ -693,7 +975,7 @@ function AdminPage() {
       <div className="admin-heading">
         <div>
           <p className="eyebrow">Store management</p>
-          <h1>{isAuthenticated ? mode === "manage" ? "Manage products" : mode === "edit" ? "Edit product" : "Add a product" : "Admin sign in"}</h1>
+          <h1>{isAuthenticated ? mode === "manage" ? "Manage products" : mode === "edit" ? "Edit product" : mode === "settings" ? "Settings" : "Add a product" : "Admin sign in"}</h1>
         </div>
         {isAuthenticated && <button className="text-button" onClick={signOut} type="button">Sign out</button>}
       </div>
@@ -715,10 +997,11 @@ function AdminPage() {
         </form>
       ) : (
         <>
-          <nav className="admin-tabs" aria-label="Product management">
+          <nav className="admin-tabs" aria-label="Store management">
             <Link className={mode === "add" ? "active" : ""} to="/admin">Add product</Link>
             <Link className={mode === "import" ? "active" : ""} to="/admin/import">Import JSON</Link>
-            <Link className={mode !== "add" && mode !== "import" ? "active" : ""} to="/admin/products">Manage products</Link>
+            <Link className={mode === "manage" || mode === "edit" ? "active" : ""} to="/admin/products">Manage products</Link>
+            <Link className={mode === "settings" ? "active" : ""} to="/admin/settings">Settings</Link>
           </nav>
           {notice && <p className="form-success" role="status">{notice}</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -741,6 +1024,31 @@ function AdminPage() {
               }}
               password={password}
             />
+          ) : mode === "settings" ? (
+            <section className="admin-settings" aria-labelledby="assistant-setting-heading">
+              <div>
+                <h2 id="assistant-setting-heading">Wellness guide</h2>
+                <p className="field-note">
+                  Show or hide the supplement suggestion assistant on the storefront. When disabled, new recommendation requests are also blocked.
+                </p>
+              </div>
+              {assistantEnabled === null ? (
+                <p className="message" role="status">Loading settings…</p>
+              ) : (
+                <label className="setting-toggle">
+                  <span>
+                    <strong>{assistantEnabled ? "Enabled" : "Disabled"}</strong>
+                    <span>{assistantEnabled ? "Visitors can ask for product suggestions." : "The assistant is hidden from visitors."}</span>
+                  </span>
+                  <input
+                    checked={assistantEnabled}
+                    disabled={isSavingAssistantSetting}
+                    onChange={(event) => saveAssistantSetting(event.target.checked)}
+                    type="checkbox"
+                  />
+                </label>
+              )}
+            </section>
           ) : mode === "edit" ? (
             isLoadingProducts ? (
               <p className="message">Loading product…</p>
@@ -1207,19 +1515,21 @@ function AppRoutes() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/admin/import" element={<AdminPage />} />
           <Route path="/admin/products" element={<AdminPage />} />
+          <Route path="/admin/settings" element={<AdminPage />} />
           <Route path="/admin/products/:productId/edit" element={<AdminPage />} />
           <Route path="*" element={<p className="page-message">Page not found. <Link to="/">Back to main</Link></p>} />
         </Routes>
       </main>
       <footer>
         <p>Your well-being is your number one priority. Every day counts.</p>
-        <p>© 2026 JenkiLee. All rights reserved. Disclosure: We may earn a small commission from the retailer if you buy through our links, at no extra cost to you.</p>
+        <p>© 2026 JenkiLee. All rights reserved. Disclosure: We may earn a small commission from the retailer if you buy through our links, at no extra cost to you. You may also be eligible for a discount through the retailer.</p>
         <p className="footer-legal-links">
           <Link to="/about-contact">About &amp; Contact</Link>
           <span aria-hidden="true">•</span>
           <Link to="/privacy-terms-disclosure">Privacy, Terms &amp; Disclosure</Link>
         </p>
       </footer>
+      <RecommendationAssistant />
     </>
   );
 }
