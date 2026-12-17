@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { handle } from "hono/cloudflare-pages";
-import { EmailMessage } from "cloudflare:email";
 import { seedProducts } from "../data/seed-products.js";
 
 const app = new Hono().basePath("/api");
@@ -170,8 +169,16 @@ async function cloudinarySignature(timestamp, apiSecret) {
 app.get("/health", (c) => c.json({ status: "ok" }));
 
 app.post("/contact", async (c) => {
-  if (!c.env.EMAIL || !c.env.CONTACT_FROM_EMAIL) {
-    return c.json({ error: "The contact form is not configured yet. Please try again later." }, 503);
+  if (
+    typeof c.env.CLOUDFLARE_ACCOUNT_ID !== "string"
+    || !/^[a-f0-9]{32}$/i.test(c.env.CLOUDFLARE_ACCOUNT_ID)
+    || !c.env.CLOUDFLARE_API_TOKEN
+    || !c.env.CONTACT_EMAIL
+    || !c.env.CONTACT_FROM_EMAIL
+  ) {
+    return c.json({
+      error: "The contact form is not configured correctly. Check that CLOUDFLARE_ACCOUNT_ID is the 32-character account ID from Cloudflare."
+    }, 503);
   }
   const bindingError = requireKv(c);
   if (bindingError) return bindingError;
@@ -208,25 +215,37 @@ app.post("/contact", async (c) => {
     );
   }
 
+  let emailResponse;
   try {
-    const rawMessage = [
-      `From: ${c.env.CONTACT_FROM_EMAIL}`,
-      `Message-ID: <${crypto.randomUUID()}@wellboosted.com>`,
-      `Reply-To: ${email}`,
-      `Subject: Website contact form: ${name}`,
-      "MIME-Version: 1.0",
-      'Content-Type: text/plain; charset="UTF-8"',
-      "Content-Transfer-Encoding: 8bit",
-      "",
-      `Name: ${name}`,
-      `Email: ${email}`,
-      "",
-      message
-    ].join("\r\n");
-    await c.env.EMAIL.send(new EmailMessage(c.env.CONTACT_FROM_EMAIL, "", rawMessage));
+    emailResponse = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(c.env.CLOUDFLARE_ACCOUNT_ID)}/email/sending/send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${c.env.CLOUDFLARE_API_TOKEN}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: c.env.CONTACT_FROM_EMAIL,
+          to: [c.env.CONTACT_EMAIL],
+          reply_to: email,
+          subject: `Website contact form: ${name}`,
+          text: `Name: ${name}\nEmail: ${email}\n\n${message}`
+        })
+      }
+    );
   } catch (error) {
-    console.error("Cloudflare Email Service failed to send a contact form message.", {
-      code: error && typeof error === "object" && "code" in error ? error.code : "UNKNOWN"
+    console.error("Cloudflare Email Sending API request failed.", {
+      error: error instanceof Error ? error.message : "Unknown network error"
+    });
+    return c.json({ error: "Your message could not be sent. Please try again later." }, 502);
+  }
+
+  const emailResult = await emailResponse.json().catch(() => null);
+  if (!emailResponse.ok || emailResult?.success !== true) {
+    console.error("Cloudflare Email Sending API rejected a contact form message.", {
+      status: emailResponse.status,
+      code: emailResult?.errors?.[0]?.code ?? "UNKNOWN"
     });
     return c.json({ error: "Your message could not be sent. Please try again later." }, 502);
   }
