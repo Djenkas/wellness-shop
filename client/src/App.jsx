@@ -274,7 +274,7 @@ function RecommendationAssistant() {
               </span>
               <span className="assistant-title">
                 <strong>Wellness guide</strong>
-                <span>Product suggestions from our catalog</span>
+                <span>Hi! How can I help you today?</span>
               </span>
             </div>
             <button
