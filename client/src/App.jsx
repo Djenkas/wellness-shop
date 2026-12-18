@@ -165,7 +165,7 @@ function ProductTile({ product }) {
             <span className="preview-cube" />
           </span>
         )}
-        <span className="preview-action" aria-hidden="true">View product <span>↗</span></span>
+        <span className="preview-action" aria-hidden="true">View product details <span>↗</span></span>
       </span>
       <span className="preview-copy">
         <span className="preview-category">{product.category}</span>

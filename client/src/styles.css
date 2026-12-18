@@ -677,11 +677,14 @@ p {
 .product-card-preview:focus-visible .preview-action {
   opacity: 1;
   transform: translateY(0);
+  background: #398000;
+  border-color: #398000;
+  color: #fff;
 }
 
-.preview-action > span {
-  color: #75816a;
-  font-size: 17px;
+.product-card-preview:hover .preview-action > span,
+.product-card-preview:focus-visible .preview-action > span {
+  color: #fff;
 }
 
 .preview-copy {
