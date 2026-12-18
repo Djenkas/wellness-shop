@@ -191,7 +191,7 @@ function RecommendationAssistant() {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Tell me your general wellness goal and I’ll look for matching products in our catalog."
+      text: "Hi there! 👋 What are you looking for today? I can help you find the perfect supplements for your wellness goals."
     }
   ]);
   const messageListRef = useRef(null);
